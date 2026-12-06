@@ -13,6 +13,7 @@ from .models import (
     CustomerProfile,
     JournalEntry,
     LedgerAccount,
+    LedgerPosting,
     VisitEvent,
     WebhookDeadLetter,
 )
@@ -43,6 +44,14 @@ def health_check(request):
     )
 
 
+BASE_CUSTOMER_REFS = {
+    "carlos_r09_gig",
+    "elena_token_expired",
+    "maya_paycheck",
+    "priya_near_prime",
+}
+
+
 def _serialize_customer(c: CustomerProfile) -> dict:
     """Serialize customer profile telemetry alongside derived Bright Stash balance."""
     stash = c.ledger_accounts.filter(account_type=LedgerAccount.AccountType.BRIGHT_STASH).first()
@@ -50,6 +59,7 @@ def _serialize_customer(c: CustomerProfile) -> dict:
         "id": str(c.id),
         "external_ref": c.external_ref,
         "full_name": c.full_name,
+        "is_custom": c.external_ref not in BASE_CUSTOMER_REFS,
         "persona_tagline": c.persona_tagline,
         "monthly_income_cents": c.monthly_income_cents,
         "pay_cadence_days": c.pay_cadence_days,
@@ -163,6 +173,29 @@ def create_random_customer(request):
             description=f"Opening Bright Stash balance for {customer.full_name}",
         )
     return Response({"customer": _serialize_customer(customer)}, status=status.HTTP_201_CREATED)
+
+
+@api_view(["DELETE"])
+def delete_custom_customer(request, customer_ref: str):
+    """Delete a user-created test customer and its balanced ledger journals."""
+    if customer_ref in BASE_CUSTOMER_REFS:
+        return Response(
+            {"error": "Default demo customers cannot be deleted."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    customer = get_object_or_404(CustomerProfile, external_ref=customer_ref)
+    with transaction.atomic():
+        AchTransfer.objects.filter(customer=customer).delete()
+        WebhookDeadLetter.objects.filter(customer=customer).delete()
+        journal_ids = list(
+            LedgerPosting.objects.filter(account__customer=customer)
+            .values_list("journal_id", flat=True)
+            .distinct()
+        )
+        if journal_ids:
+            JournalEntry.objects.filter(id__in=journal_ids).delete()
+        customer.delete()
+    return Response({"deleted": customer_ref}, status=status.HTTP_200_OK)
 
 
 @api_view(["POST"])

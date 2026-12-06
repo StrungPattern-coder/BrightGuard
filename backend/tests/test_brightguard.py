@@ -256,8 +256,18 @@ def test_create_random_customer_preserves_zero_sum():
     assert resp.status_code == 201
     cust = resp.json()["customer"]
     assert cust["full_name"] == "Customer 5"
+    assert cust["is_custom"] is True
     assert cust["stash_balance_cents"] > 0
 
     zero_ok, credits, debits = verify_ledger_zero_sum()
     assert zero_ok is True
     assert credits == debits
+
+    # Base demo personas are protected; custom test customers delete cleanly preserving zero-sum
+    assert client.delete("/api/ledger/customers/carlos_r09_gig/").status_code == 400
+    del_resp = client.delete(f"/api/ledger/customers/{cust['external_ref']}/")
+    assert del_resp.status_code == 200
+    assert CustomerProfile.objects.filter(external_ref=cust["external_ref"]).count() == 0
+    zero_ok_after, c_after, d_after = verify_ledger_zero_sum()
+    assert zero_ok_after is True
+    assert c_after == d_after

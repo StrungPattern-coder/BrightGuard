@@ -269,7 +269,7 @@ export default function BriefPage() {
                 Sriram Kommalapudi • PICT Pune (&apos;27)
               </h2>
               <p className="mt-1 text-sm text-[#5c626e]">
-                Former Mastercard Intern (shipped SubCatIQ decision engine in production) • Meta x PyTorch x Hugging Face OpenEnv Hackathon Finalist • IEEE ICoEIT &apos;25 Author • PICT EDC Secretary &amp; Finance Head
+                Former Mastercard Intern • Meta x PyTorch x Hugging Face OpenEnv Hackathon Finalist • IEEE ICoEIT &apos;25 Author • PICT EDC Secretary &amp; Finance Head
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5">

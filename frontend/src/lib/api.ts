@@ -12,6 +12,7 @@ export interface CustomerProfile {
   id: string;
   external_ref: string;
   full_name: string;
+  is_custom?: boolean;
   persona_tagline: string;
   monthly_income_cents: number;
   pay_cadence_days: number;
@@ -152,6 +153,11 @@ export const createRandomCustomer = () =>
   apiFetch<{ customer: CustomerProfile }>("/api/ledger/customers/random/", {
     method: "POST",
     body: JSON.stringify({}),
+  });
+
+export const deleteCustomCustomer = (customerRef: string) =>
+  apiFetch<{ deleted: string }>(`/api/ledger/customers/${encodeURIComponent(customerRef)}/`, {
+    method: "DELETE",
   });
 
 export const fetchModelMetrics = () =>

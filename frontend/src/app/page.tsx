@@ -26,6 +26,7 @@ import {
   ModelMetrics,
   RiskEvaluation,
   createRandomCustomer,
+  deleteCustomCustomer,
   evaluateRisk,
   fetchCustomers,
   fetchModelMetrics,
@@ -164,6 +165,21 @@ export default function HomePage() {
       );
     } finally {
       setAddingCustomer(false);
+    }
+  };
+
+  const handleDeleteCustomer = async (customerRef: string) => {
+    try {
+      await deleteCustomCustomer(customerRef);
+      if (selectedRef === customerRef) {
+        setSelectedRef("carlos_r09_gig");
+      }
+      await loadAll();
+      trackEvent("random_customer_deleted", "/", { customer_ref: customerRef });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete test customer"
+      );
     }
   };
 
@@ -439,22 +455,39 @@ export default function HomePage() {
                 {customers.map((c) => {
                   const active = c.external_ref === selectedRef;
                   return (
-                    <motion.button
+                    <div
                       key={c.external_ref}
-                      whileHover={{ y: -1 }}
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => {
-                        setSelectedRef(c.external_ref);
-                        trackEvent("persona_select", "/", { persona: c.external_ref });
-                      }}
-                      className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      className={`inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
                         active
                           ? "bg-[#effaf3] text-[#15a450] ring-1 ring-[#17c95f]"
                           : "bg-[#f7f8fb] text-[#5c626e] hover:bg-[#effaf3]"
                       }`}
                     >
-                      {c.full_name} • ${Math.round(c.plaid_available_cents / 100)}
-                    </motion.button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedRef(c.external_ref);
+                          trackEvent("persona_select", "/", { persona: c.external_ref });
+                        }}
+                        className="cursor-pointer"
+                      >
+                        {c.full_name} • ${Math.round(c.plaid_available_cents / 100)}
+                      </button>
+                      {c.is_custom && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleDeleteCustomer(c.external_ref);
+                          }}
+                          aria-label={`Remove ${c.full_name}`}
+                          title={`Remove ${c.full_name}`}
+                          className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full text-[11px] font-bold text-[#787f88] transition hover:bg-red-100 hover:text-[#da3a3a]"
+                        >
+                          &times;
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
                 <motion.button
@@ -541,7 +574,7 @@ export default function HomePage() {
                 Sriram Kommalapudi
               </h2>
               <p className="mt-1 text-sm font-medium text-[#5c626e]">
-                B.E. Computer Engineering &apos;27, PICT Pune • Open to SDE, FDE &amp; AI Engineering (Bengaluru)
+                B.E. Computer Engineering &apos;27, PICT Pune • Open to SDE, FDE &amp; AI Engineering
               </p>
               <p className="mt-3 text-sm leading-relaxed text-[#5c626e]">
                 Built production AI and backend systems across financial decisioning,
@@ -571,9 +604,9 @@ export default function HomePage() {
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-2xl border border-[#eceef2] bg-white p-4">
               <p className="text-[11px] font-bold text-[#15a450] uppercase">Mastercard Intern</p>
-              <p className="mt-1 text-xs font-semibold text-[#0e1e14]">Shipped SubCatIQ to Prod</p>
+              <p className="mt-1 text-xs font-semibold text-[#0e1e14]">Production Decision Systems</p>
               <p className="mt-1 text-[11px] text-[#5c626e]">
-                Decoupled decision engine cutting workflow time from 5–10 min to 30–60 sec across Next.js &amp; Copilot.
+                Shipped an adaptive decision engine cutting workflow time from 5–10 min to 30–60 sec across Next.js &amp; Copilot.
               </p>
             </div>
             <div className="rounded-2xl border border-[#eceef2] bg-white p-4">
