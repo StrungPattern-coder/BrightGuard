@@ -1,0 +1,50 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #ffffff;
+  color: #0e1e14;
+  font-family: var(--font-figtree), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.bright-hero-mesh {
+  background:
+    radial-gradient(circle at 14% 20%, rgba(23, 201, 95, 0.24) 0%, transparent 46%),
+    radial-gradient(circle at 84% 18%, rgba(186, 232, 203, 0.72) 0%, transparent 50%),
+    radial-gradient(circle at 52% 85%, rgba(255, 196, 44, 0.16) 0%, transparent 48%),
+    linear-gradient(180deg, #e7faee 0%, #f1fcf5 58%, #ffffff 100%);
+}
+
+.bright-glass-pill {
+  background: linear-gradient(134deg, rgba(255, 255, 255, 0.78) 3%, rgba(255, 255, 255, 0.34) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 10px 32px rgba(14, 30, 20, 0.06);
+}
+
+.bright-mesh-tile {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(23, 201, 95, 0.24) 0%, transparent 52%),
+    radial-gradient(circle at 85% 20%, rgba(186, 232, 203, 0.68) 0%, transparent 50%),
+    radial-gradient(circle at 50% 92%, rgba(255, 196, 44, 0.2) 0%, transparent 52%),
+    #f3fbf6;
+}
+
+.bright-gradient-text {
+  background: linear-gradient(164deg, #030303 42%, #17c95f 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+input[type="range"] {
+  accent-color: #17c95f;
+}

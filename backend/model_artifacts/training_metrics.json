@@ -1,0 +1,54 @@
+{
+  "model_type": "HistGradientBoostingClassifier (GBDT + TreeSHAP)",
+  "validation_strategy": "Out-of-time 80/20 temporal split (with unobserved intraday shock noise)",
+  "training_samples": 4800,
+  "test_samples": 1200,
+  "positive_overdraft_rate_pct": 40.5,
+  "roc_auc": 0.8177,
+  "pr_auc": 0.7247,
+  "brier_score": 0.17,
+  "baselines": {
+    "static_cushion_heuristic_auc": 0.7887,
+    "logistic_regression_auc": 0.8142,
+    "logistic_regression_brier": 0.1726
+  },
+  "calibration_bins": [
+    {
+      "predicted_mean": 0.046,
+      "observed_rate": 0.042
+    },
+    {
+      "predicted_mean": 0.177,
+      "observed_rate": 0.183
+    },
+    {
+      "predicted_mean": 0.412,
+      "observed_rate": 0.463
+    },
+    {
+      "predicted_mean": 0.594,
+      "observed_rate": 0.588
+    },
+    {
+      "predicted_mean": 0.781,
+      "observed_rate": 0.75
+    }
+  ],
+  "backtest_naive_overdrafts": 486,
+  "backtest_brightguard_overdrafts": 127,
+  "overdraft_reduction_pct": 73.9,
+  "selective_plaid_refresh_rate_pct": 42.2,
+  "plaid_api_cost_saved_pct": 57.8,
+  "feature_importances": {
+    "available_to_requested_ratio": 0.0112,
+    "current_available_gap_dollars": 0.0522,
+    "projected_cushion_dollars": 0.8256,
+    "staleness_hours": 0.0103,
+    "days_until_payday": 0.0,
+    "pay_cadence_days": 0.0,
+    "rolling_7d_net_dollars": 0.0,
+    "rolling_30d_net_dollars": 0.0,
+    "nsf_count_90d": 0.0672,
+    "token_expired_flag": 0.0336
+  }
+}
