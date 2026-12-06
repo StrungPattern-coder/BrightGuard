@@ -1,5 +1,6 @@
 import os
 import random
+import re
 import uuid
 from django.db import transaction
 from django.db.models import Count
@@ -69,9 +70,14 @@ def _serialize_customer(c: CustomerProfile) -> dict:
     }
 
 
+def _customer_sort_key(c: CustomerProfile):
+    match = re.search(r"(\d+)", c.full_name or "")
+    return (0, int(match.group(1)), c.created_at) if match else (1, 0, c.created_at)
+
+
 @api_view(["GET"])
 def list_customers(request):
-    customers = CustomerProfile.objects.order_by("created_at", "external_ref")
+    customers = sorted(CustomerProfile.objects.all(), key=_customer_sort_key)
     return Response({"customers": [_serialize_customer(c) for c in customers]})
 
 
