@@ -285,3 +285,49 @@ export const trackVisitEvent = async (payload: {
     // Telemetry must never interrupt UI interactions
   }
 };
+
+export interface TelemetryByRef {
+  ref_tag: string;
+  events: number;
+  unique_sessions: number;
+  page_views: number;
+  heartbeats: number;
+  last_seen_at: string | null;
+}
+
+export interface TelemetryRecentEvent {
+  ref_tag: string;
+  session_id: string;
+  event_name: string;
+  path: string;
+  metadata: Record<string, unknown>;
+  country_hint: string;
+  user_agent: string;
+  created_at: string;
+}
+
+export interface TelemetrySummary {
+  total_events: number;
+  unique_sessions: number;
+  by_ref: TelemetryByRef[];
+  events_by_type: Array<{ event_name: string; count: number }>;
+  recent_events: TelemetryRecentEvent[];
+}
+
+export const fetchTelemetrySummary = (adminKey: string, refFilter?: string) => {
+  const query = refFilter ? `?ref=${encodeURIComponent(refFilter)}` : "";
+  return apiFetch<TelemetrySummary>(`/api/ledger/telemetry/${query}`, {
+    headers: { "X-Telemetry-Key": adminKey },
+  });
+};
+
+export const clearTelemetryEvents = (adminKey: string, refFilter?: string) => {
+  const query = refFilter ? `?ref=${encodeURIComponent(refFilter)}` : "";
+  return apiFetch<{ deleted_events: number; ref_tag: string }>(
+    `/api/ledger/telemetry/${query}`,
+    {
+      method: "DELETE",
+      headers: { "X-Telemetry-Key": adminKey },
+    }
+  );
+};

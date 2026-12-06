@@ -3,7 +3,7 @@ import random
 import re
 import uuid
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Max, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -353,21 +353,48 @@ def track_visit_event(request):
     return Response({"recorded": True}, status=status.HTTP_201_CREATED)
 
 
-@api_view(["GET"])
+@api_view(["GET", "DELETE"])
 def telemetry_summary(request):
     expected_key = os.environ.get("TELEMETRY_ADMIN_KEY", "brightguard-owner")
     provided_key = request.query_params.get("key") or request.headers.get("X-Telemetry-Key")
     if provided_key != expected_key:
         return Response({"error": "Invalid telemetry key."}, status=status.HTTP_403_FORBIDDEN)
 
-    by_ref = list(
-        VisitEvent.objects.values("ref_tag")
+    ref_filter = request.query_params.get("ref")
+    if request.method == "DELETE":
+        qs = VisitEvent.objects.all()
+        if ref_filter:
+            qs = qs.filter(ref_tag=ref_filter)
+        deleted_count, _ = qs.delete()
+        return Response({"deleted_events": deleted_count, "ref_tag": ref_filter or "all"})
+
+    by_ref = [
+        {
+            "ref_tag": row["ref_tag"],
+            "events": row["events"],
+            "unique_sessions": row["unique_sessions"],
+            "page_views": row["page_views"],
+            "heartbeats": row["heartbeats"],
+            "last_seen_at": row["last_seen_at"].isoformat() if row["last_seen_at"] else None,
+        }
+        for row in VisitEvent.objects.values("ref_tag")
         .annotate(
             events=Count("id"),
             unique_sessions=Count("session_id", distinct=True),
+            page_views=Count("id", filter=Q(event_name="page_view")),
+            heartbeats=Count("id", filter=Q(event_name="engaged_heartbeat")),
+            last_seen_at=Max("created_at"),
         )
         .order_by("-events")
+    ]
+    events_by_type = list(
+        VisitEvent.objects.values("event_name")
+        .annotate(count=Count("id"))
+        .order_by("-count")
     )
+    recent_qs = VisitEvent.objects.all()
+    if ref_filter:
+        recent_qs = recent_qs.filter(ref_tag=ref_filter)
     recent = [
         {
             "ref_tag": v.ref_tag,
@@ -379,13 +406,14 @@ def telemetry_summary(request):
             "user_agent": v.user_agent,
             "created_at": v.created_at.isoformat(),
         }
-        for v in VisitEvent.objects.all()[:50]
+        for v in recent_qs[:100]
     ]
     return Response(
         {
             "total_events": VisitEvent.objects.count(),
             "unique_sessions": VisitEvent.objects.values("session_id").distinct().count(),
             "by_ref": by_ref,
+            "events_by_type": events_by_type,
             "recent_events": recent,
         }
     )

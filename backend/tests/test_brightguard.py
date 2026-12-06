@@ -216,7 +216,13 @@ def test_api_endpoints_smoke():
     assert client.get("/api/ledger/telemetry/").status_code == 403
     summary_resp = client.get("/api/ledger/telemetry/?key=brightguard-owner")
     assert summary_resp.status_code == 200
-    assert summary_resp.json()["by_ref"][0]["ref_tag"] == "varun"
+    sjson = summary_resp.json()
+    assert sjson["by_ref"][0]["ref_tag"] == "varun"
+    assert sjson["events_by_type"][0]["event_name"] == "page_view"
+
+    del_resp = client.delete("/api/ledger/telemetry/?ref=varun", HTTP_X_TELEMETRY_KEY="brightguard-owner")
+    assert del_resp.status_code == 200
+    assert del_resp.json()["deleted_events"] == 1
 
 
 @pytest.mark.django_db
