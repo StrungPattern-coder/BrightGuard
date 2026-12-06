@@ -4,10 +4,22 @@ import Script from "next/script";
 
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID;
+const CF_BEACON_TOKEN =
+  process.env.NEXT_PUBLIC_CF_BEACON_TOKEN || "ebf42993e932461fa751235a6b515b56";
 
 export default function AnalyticsScripts() {
   return (
     <>
+      {CF_BEACON_TOKEN && (
+        <Script
+          id="cloudflare-web-analytics"
+          type="module"
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon={JSON.stringify({ token: CF_BEACON_TOKEN })}
+          strategy="afterInteractive"
+        />
+      )}
+
       {GA_ID && (
         <>
           <Script
