@@ -257,6 +257,41 @@ export default function BriefPage() {
             </Link>
           </div>
         </section>
+
+        {/* Concise Builder Intro (No Email/Phone PII) */}
+        <section className="rounded-[32px] border border-[#eceef2] bg-[#fafbfc] p-7 sm:p-9">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span className="text-[11px] font-semibold tracking-[0.16em] text-[#15a450] uppercase">
+                BUILT BY
+              </span>
+              <h2 className="mt-1 text-2xl font-semibold text-[#0e1e14]">
+                Sriram Kommalapudi • PICT Pune (&apos;27)
+              </h2>
+              <p className="mt-1 text-sm text-[#5c626e]">
+                Former Mastercard Intern (shipped SubCatIQ decision engine in production) • Meta x PyTorch x Hugging Face OpenEnv Hackathon Finalist • IEEE ICoEIT &apos;25 Author • PICT EDC Secretary &amp; Finance Head
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="https://github.com/StrungPattern-coder/BrightGuard"
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl bg-[#0e1e14] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#104023]"
+              >
+                GitHub Repo
+              </a>
+              <a
+                href="https://linkedin.com/in/sriram-kommalapudi"
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl border border-[#e5e7eb] bg-white px-4 py-2.5 text-xs font-semibold text-[#0e1e14] transition hover:bg-[#f4f5f8]"
+              >
+                LinkedIn
+              </a>
+            </div>
+          </div>
+        </section>
       </main>
 
       <footer className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-[#eceef2] px-5 py-8 text-xs text-[#787f88] sm:px-10">
