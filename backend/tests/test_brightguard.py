@@ -246,3 +246,18 @@ def test_concurrent_same_key_and_distinct_keys_preserve_zero_sum():
     zero_ok, credits, debits = verify_ledger_zero_sum()
     assert zero_ok is True
     assert credits == debits
+
+
+@pytest.mark.django_db
+def test_create_random_customer_preserves_zero_sum():
+    call_command("seed_brightguard")
+    client = APIClient()
+    resp = client.post("/api/ledger/customers/random/", {}, format="json")
+    assert resp.status_code == 201
+    cust = resp.json()["customer"]
+    assert cust["full_name"] == "Customer 5"
+    assert cust["stash_balance_cents"] > 0
+
+    zero_ok, credits, debits = verify_ledger_zero_sum()
+    assert zero_ok is True
+    assert credits == debits

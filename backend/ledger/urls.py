@@ -4,6 +4,7 @@ from . import views
 urlpatterns = [
     path("health/", views.health_check, name="ledger-health"),
     path("customers/", views.list_customers, name="ledger-customers"),
+    path("customers/random/", views.create_random_customer, name="ledger-customers-random"),
     path("transfers/sweep/", views.create_ach_sweep, name="ledger-sweep"),
     path("overview/", views.ledger_overview, name="ledger-overview"),
     path("webhooks/", views.ingest_webhook, name="ledger-webhook"),

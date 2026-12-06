@@ -83,6 +83,7 @@ export interface LedgerOverview {
   transfers: Array<{
     id: string;
     customer_ref: string;
+    customer_name?: string;
     idempotency_key: string;
     state: string;
     nacha_return_code: string;
@@ -146,6 +147,12 @@ export const formatUsd = (cents: number) =>
 
 export const fetchCustomers = () =>
   apiFetch<{ customers: CustomerProfile[] }>("/api/ledger/customers/");
+
+export const createRandomCustomer = () =>
+  apiFetch<{ customer: CustomerProfile }>("/api/ledger/customers/random/", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
 
 export const fetchModelMetrics = () =>
   apiFetch<ModelMetrics>("/api/risk/metrics/");

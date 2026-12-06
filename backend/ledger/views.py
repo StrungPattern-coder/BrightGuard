@@ -1,4 +1,7 @@
 import os
+import random
+import uuid
+from django.db import transaction
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -18,6 +21,7 @@ from .services import (
     LedgerInvariantError,
     execute_ach_sweep,
     get_account_balance_cents,
+    post_double_entry,
     process_webhook_event,
     replay_dead_letter,
     verify_ledger_zero_sum,
@@ -38,37 +42,121 @@ def health_check(request):
     )
 
 
+def _serialize_customer(c: CustomerProfile) -> dict:
+    """Serialize customer profile telemetry alongside derived Bright Stash balance."""
+    stash = c.ledger_accounts.filter(account_type=LedgerAccount.AccountType.BRIGHT_STASH).first()
+    return {
+        "id": str(c.id),
+        "external_ref": c.external_ref,
+        "full_name": c.full_name,
+        "persona_tagline": c.persona_tagline,
+        "monthly_income_cents": c.monthly_income_cents,
+        "pay_cadence_days": c.pay_cadence_days,
+        "days_until_payday": c.days_until_payday,
+        "plaid_item_status": c.plaid_item_status,
+        "plaid_last_sync_hours_ago": c.plaid_last_sync_hours_ago,
+        "plaid_current_cents": c.plaid_current_cents,
+        "plaid_available_cents": c.plaid_available_cents,
+        "pending_outflows_cents": c.pending_outflows_cents,
+        "upcoming_fixed_bills_48h_cents": c.upcoming_fixed_bills_48h_cents,
+        "rolling_7d_net_cents": c.rolling_7d_net_cents,
+        "rolling_30d_net_cents": c.rolling_30d_net_cents,
+        "nsf_count_90d": c.nsf_count_90d,
+        "credit_score_est": c.credit_score_est,
+        "monthly_debt_payments_cents": c.monthly_debt_payments_cents,
+        "card_balances_json": c.card_balances_json,
+        "stash_balance_cents": get_account_balance_cents(stash) if stash else 0,
+    }
+
+
 @api_view(["GET"])
 def list_customers(request):
-    customers = CustomerProfile.objects.all()
-    data = []
-    for c in customers:
-        stash = c.ledger_accounts.filter(account_type=LedgerAccount.AccountType.BRIGHT_STASH).first()
-        data.append(
-            {
-                "id": str(c.id),
-                "external_ref": c.external_ref,
-                "full_name": c.full_name,
-                "persona_tagline": c.persona_tagline,
-                "monthly_income_cents": c.monthly_income_cents,
-                "pay_cadence_days": c.pay_cadence_days,
-                "days_until_payday": c.days_until_payday,
-                "plaid_item_status": c.plaid_item_status,
-                "plaid_last_sync_hours_ago": c.plaid_last_sync_hours_ago,
-                "plaid_current_cents": c.plaid_current_cents,
-                "plaid_available_cents": c.plaid_available_cents,
-                "pending_outflows_cents": c.pending_outflows_cents,
-                "upcoming_fixed_bills_48h_cents": c.upcoming_fixed_bills_48h_cents,
-                "rolling_7d_net_cents": c.rolling_7d_net_cents,
-                "rolling_30d_net_cents": c.rolling_30d_net_cents,
-                "nsf_count_90d": c.nsf_count_90d,
-                "credit_score_est": c.credit_score_est,
-                "monthly_debt_payments_cents": c.monthly_debt_payments_cents,
-                "card_balances_json": c.card_balances_json,
-                "stash_balance_cents": get_account_balance_cents(stash) if stash else 0,
-            }
+    customers = CustomerProfile.objects.order_by("created_at", "external_ref")
+    return Response({"customers": [_serialize_customer(c) for c in customers]})
+
+
+@api_view(["POST"])
+def create_random_customer(request):
+    """Create a numbered random test customer with full double-entry ledger accounts."""
+    with transaction.atomic():
+        next_num = CustomerProfile.objects.count() + 1
+        avail_dollars = random.randint(55, 1350)
+        pending_gap = random.choice([0, 0, random.randint(60, 420)])
+        bills_dollars = random.choice([0, 35, 75, 140, 220])
+        staleness = round(random.uniform(0.5, 28.0), 1)
+        token_status = (
+            CustomerProfile.PlaidStatus.ITEM_LOGIN_REQUIRED
+            if random.random() < 0.12
+            else CustomerProfile.PlaidStatus.HEALTHY
         )
-    return Response({"customers": data})
+        income_dollars = random.randint(2900, 7400)
+        credit_score = random.randint(575, 740)
+        nsf_90d = random.choice([0, 0, 1, 2])
+        debt_pct = random.uniform(0.18, 0.48)
+        card1_bal = random.randint(900, 5200) * 100
+        card2_bal = random.randint(500, 2800) * 100
+        initial_stash_cents = random.randint(45, 380) * 100
+
+        if token_status == CustomerProfile.PlaidStatus.ITEM_LOGIN_REQUIRED:
+            tagline = "Random Test Case: Expired Bank Login (Needs Re-Auth)"
+        elif pending_gap >= 60:
+            tagline = f"Random Test Case: Pending Check Hold (${avail_dollars + pending_gap} vs ${avail_dollars} spendable)"
+        elif avail_dollars - bills_dollars < 45:
+            tagline = f"Random Test Case: Tight Bills Cushion (${avail_dollars} spendable vs ${bills_dollars} bills)"
+        else:
+            tagline = f"Random Test Case: Healthy Cash Flow (${avail_dollars} spendable, score ~{credit_score})"
+
+        ext_ref = f"customer_{next_num}_{uuid.uuid4().hex[:6]}"
+        customer = CustomerProfile.objects.create(
+            external_ref=ext_ref,
+            full_name=f"Customer {next_num}",
+            persona_tagline=tagline,
+            monthly_income_cents=income_dollars * 100,
+            pay_cadence_days=random.choice([7, 14, 30]),
+            days_until_payday=random.randint(1, 12),
+            plaid_item_status=token_status,
+            plaid_last_sync_hours_ago=staleness,
+            plaid_current_cents=(avail_dollars + pending_gap) * 100,
+            plaid_available_cents=avail_dollars * 100,
+            pending_outflows_cents=pending_gap * 100,
+            upcoming_fixed_bills_48h_cents=bills_dollars * 100,
+            rolling_7d_net_cents=random.randint(-120, 280) * 100,
+            rolling_30d_net_cents=random.randint(-150, 750) * 100,
+            nsf_count_90d=nsf_90d,
+            credit_score_est=credit_score,
+            monthly_debt_payments_cents=int(income_dollars * debt_pct) * 100,
+            card_balances_json=[
+                {"name": "Primary Credit Card", "balance_cents": card1_bal, "apr_pct": round(random.uniform(22.9, 29.5), 2)},
+                {"name": "Secondary Store Card", "balance_cents": card2_bal, "apr_pct": round(random.uniform(24.0, 29.9), 2)},
+            ],
+        )
+        checking = LedgerAccount.objects.create(
+            customer=customer,
+            account_type=LedgerAccount.AccountType.EXTERNAL_CHECKING,
+            name=f"{customer.full_name} Checking Rail",
+            allow_negative=True,
+        )
+        stash = LedgerAccount.objects.create(
+            customer=customer,
+            account_type=LedgerAccount.AccountType.BRIGHT_STASH,
+            name=f"{customer.full_name} Bright Stash",
+            allow_negative=False,
+        )
+        LedgerAccount.objects.create(
+            customer=customer,
+            account_type=LedgerAccount.AccountType.BRIGHT_BUILDER,
+            name=f"{customer.full_name} Bright Builder Line",
+            allow_negative=False,
+        )
+        post_double_entry(
+            idempotency_key=f"seed-random-{customer.external_ref}",
+            source_account=checking,
+            dest_account=stash,
+            amount_cents=initial_stash_cents,
+            reference_type="SEED_OPENING_BALANCE",
+            description=f"Opening Bright Stash balance for {customer.full_name}",
+        )
+    return Response({"customer": _serialize_customer(customer)}, status=status.HTTP_201_CREATED)
 
 
 @api_view(["POST"])
@@ -113,6 +201,7 @@ def ledger_overview(request):
         {
             "id": str(t.id),
             "customer_ref": t.customer.external_ref,
+            "customer_name": t.customer.full_name,
             "idempotency_key": t.idempotency_key,
             "state": t.state,
             "nacha_return_code": t.nacha_return_code,

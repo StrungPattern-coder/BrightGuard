@@ -290,7 +290,7 @@ export default function LedgerTab({ customer, onLedgerChanged }: Props) {
                 className="flex items-center justify-between rounded-2xl bg-[#f7f8fb] px-4 py-3 text-xs"
               >
                 <span className="font-semibold text-[#0e1e14]">
-                  {t.customer_ref} • {formatUsd(t.approved_amount_cents)}
+                  {t.customer_name || t.customer_ref} • {formatUsd(t.approved_amount_cents)}
                 </span>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${

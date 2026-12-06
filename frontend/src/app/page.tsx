@@ -25,6 +25,7 @@ import {
   CustomerProfile,
   ModelMetrics,
   RiskEvaluation,
+  createRandomCustomer,
   evaluateRisk,
   fetchCustomers,
   fetchModelMetrics,
@@ -36,7 +37,7 @@ type TabId = "risk" | "ledger" | "credit" | "audit";
 
 export default function HomePage() {
   const [customers, setCustomers] = useState<CustomerProfile[]>([]);
-  const [selectedRef, setSelectedRef] = useState<string>("maya_paycheck");
+  const [selectedRef, setSelectedRef] = useState<string>("carlos_r09_gig");
   const [metrics, setMetrics] = useState<ModelMetrics | null>(null);
   const [activeTab, setActiveTab] = useState<TabId>("risk");
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +50,7 @@ export default function HomePage() {
   const [tokenExpired, setTokenExpired] = useState(false);
   const [evalResult, setEvalResult] = useState<RiskEvaluation | null>(null);
   const [evalLoading, setEvalLoading] = useState(false);
+  const [addingCustomer, setAddingCustomer] = useState(false);
   const [heroPrompt, setHeroPrompt] = useState("");
 
   const loadAll = async () => {
@@ -144,6 +146,24 @@ export default function HomePage() {
       setActiveTab("credit");
     } else if (q.includes("audit") || q.includes("bug")) {
       setActiveTab("audit");
+    }
+  };
+
+  const handleAddRandomCustomer = async () => {
+    setAddingCustomer(true);
+    try {
+      const res = await createRandomCustomer();
+      await loadAll();
+      setSelectedRef(res.customer.external_ref);
+      trackEvent("random_customer_created", "/", {
+        customer_name: res.customer.full_name,
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to add test customer"
+      );
+    } finally {
+      setAddingCustomer(false);
     }
   };
 
@@ -415,7 +435,7 @@ export default function HomePage() {
         {customers.length > 0 && (
           <div className="mb-10 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {customers.map((c) => {
                   const active = c.external_ref === selectedRef;
                   return (
@@ -437,6 +457,15 @@ export default function HomePage() {
                     </motion.button>
                   );
                 })}
+                <motion.button
+                  whileHover={{ y: -1 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={() => void handleAddRandomCustomer()}
+                  disabled={addingCustomer}
+                  className="rounded-full border border-dashed border-[#17c95f] bg-white px-3.5 py-2 text-xs font-semibold text-[#15a450] transition hover:bg-[#effaf3] disabled:opacity-50"
+                >
+                  {addingCustomer ? "Adding..." : "+ Add Test Customer"}
+                </motion.button>
               </div>
 
               <SpringTabPills
