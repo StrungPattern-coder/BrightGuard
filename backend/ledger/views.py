@@ -3,7 +3,7 @@ import random
 import re
 import uuid
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max, Min, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -353,6 +353,24 @@ def track_visit_event(request):
     return Response({"recorded": True}, status=status.HTTP_201_CREATED)
 
 
+def _detect_scanner_bot_sessions() -> set[str]:
+    """Identify headless link-preview/security scanners firing accelerated virtual-clock heartbeats."""
+    bot_sessions: set[str] = set()
+    rows = (
+        VisitEvent.objects.filter(event_name="engaged_heartbeat")
+        .values("session_id")
+        .annotate(cnt=Count("id"), first=Min("created_at"), last=Max("created_at"))
+        .filter(cnt__gte=3)
+    )
+    for r in rows:
+        span_sec = (r["last"] - r["first"]).total_seconds()
+        avg_interval = span_sec / max(r["cnt"] - 1, 1)
+        # Real browsers fire engaged_heartbeat every 30s; headless crawlers fast-forward timers (<12s avg)
+        if avg_interval < 12.0:
+            bot_sessions.add(r["session_id"])
+    return bot_sessions
+
+
 @api_view(["GET", "DELETE"])
 def telemetry_summary(request):
     expected_key = os.environ.get("TELEMETRY_ADMIN_KEY", "brightguard-owner")
@@ -360,13 +378,24 @@ def telemetry_summary(request):
     if provided_key != expected_key:
         return Response({"error": "Invalid telemetry key."}, status=status.HTTP_403_FORBIDDEN)
 
+    bot_sessions = _detect_scanner_bot_sessions()
     ref_filter = request.query_params.get("ref")
+    bots_only = request.query_params.get("bots") == "true"
+    hide_bots = request.query_params.get("hide_bots") == "true"
+
     if request.method == "DELETE":
         qs = VisitEvent.objects.all()
-        if ref_filter:
+        if bots_only:
+            qs = qs.filter(session_id__in=bot_sessions)
+        elif ref_filter:
             qs = qs.filter(ref_tag=ref_filter)
         deleted_count, _ = qs.delete()
-        return Response({"deleted_events": deleted_count, "ref_tag": ref_filter or "all"})
+        return Response(
+            {"deleted_events": deleted_count, "ref_tag": ref_filter or ("bots" if bots_only else "all")}
+        )
+
+    bot_q = Q(session_id__in=bot_sessions)
+    human_q = ~bot_q
 
     by_ref = [
         {
@@ -376,6 +405,13 @@ def telemetry_summary(request):
             "page_views": row["page_views"],
             "heartbeats": row["heartbeats"],
             "last_seen_at": row["last_seen_at"].isoformat() if row["last_seen_at"] else None,
+            "human_events": row["human_events"],
+            "human_sessions": row["human_sessions"],
+            "human_heartbeats": row["human_heartbeats"],
+            "human_last_seen_at": (
+                row["human_last_seen_at"].isoformat() if row["human_last_seen_at"] else None
+            ),
+            "bot_sessions": row["bot_sessions"],
         }
         for row in VisitEvent.objects.values("ref_tag")
         .annotate(
@@ -384,17 +420,25 @@ def telemetry_summary(request):
             page_views=Count("id", filter=Q(event_name="page_view")),
             heartbeats=Count("id", filter=Q(event_name="engaged_heartbeat")),
             last_seen_at=Max("created_at"),
+            human_events=Count("id", filter=human_q),
+            human_sessions=Count("session_id", distinct=True, filter=human_q),
+            human_heartbeats=Count("id", filter=human_q & Q(event_name="engaged_heartbeat")),
+            human_last_seen_at=Max("created_at", filter=human_q),
+            bot_sessions=Count("session_id", distinct=True, filter=bot_q),
         )
-        .order_by("-events")
+        .order_by("-human_events", "-events")
     ]
     events_by_type = list(
-        VisitEvent.objects.values("event_name")
+        VisitEvent.objects.filter(human_q)
+        .values("event_name")
         .annotate(count=Count("id"))
         .order_by("-count")
     )
     recent_qs = VisitEvent.objects.all()
     if ref_filter:
         recent_qs = recent_qs.filter(ref_tag=ref_filter)
+    if hide_bots and bot_sessions:
+        recent_qs = recent_qs.exclude(session_id__in=bot_sessions)
     recent = [
         {
             "ref_tag": v.ref_tag,
@@ -404,6 +448,7 @@ def telemetry_summary(request):
             "metadata": v.metadata,
             "country_hint": v.country_hint,
             "user_agent": v.user_agent,
+            "is_bot": v.session_id in bot_sessions,
             "created_at": v.created_at.isoformat(),
         }
         for v in recent_qs[:100]
@@ -412,6 +457,12 @@ def telemetry_summary(request):
         {
             "total_events": VisitEvent.objects.count(),
             "unique_sessions": VisitEvent.objects.values("session_id").distinct().count(),
+            "human_total_events": VisitEvent.objects.filter(human_q).count(),
+            "human_unique_sessions": VisitEvent.objects.filter(human_q)
+            .values("session_id")
+            .distinct()
+            .count(),
+            "bot_events_count": VisitEvent.objects.filter(bot_q).count(),
             "by_ref": by_ref,
             "events_by_type": events_by_type,
             "recent_events": recent,

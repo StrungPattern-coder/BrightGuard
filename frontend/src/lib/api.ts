@@ -293,6 +293,11 @@ export interface TelemetryByRef {
   page_views: number;
   heartbeats: number;
   last_seen_at: string | null;
+  human_events: number;
+  human_sessions: number;
+  human_heartbeats: number;
+  human_last_seen_at: string | null;
+  bot_sessions: number;
 }
 
 export interface TelemetryRecentEvent {
@@ -303,28 +308,46 @@ export interface TelemetryRecentEvent {
   metadata: Record<string, unknown>;
   country_hint: string;
   user_agent: string;
+  is_bot: boolean;
   created_at: string;
 }
 
 export interface TelemetrySummary {
   total_events: number;
   unique_sessions: number;
+  human_total_events: number;
+  human_unique_sessions: number;
+  bot_events_count: number;
   by_ref: TelemetryByRef[];
   events_by_type: Array<{ event_name: string; count: number }>;
   recent_events: TelemetryRecentEvent[];
 }
 
-export const fetchTelemetrySummary = (adminKey: string, refFilter?: string) => {
-  const query = refFilter ? `?ref=${encodeURIComponent(refFilter)}` : "";
-  return apiFetch<TelemetrySummary>(`/api/ledger/telemetry/${query}`, {
+export const fetchTelemetrySummary = (
+  adminKey: string,
+  refFilter?: string,
+  hideBots: boolean = true
+) => {
+  const params = new URLSearchParams();
+  if (refFilter) params.set("ref", refFilter);
+  if (hideBots) params.set("hide_bots", "true");
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return apiFetch<TelemetrySummary>(`/api/ledger/telemetry/${qs}`, {
     headers: { "X-Telemetry-Key": adminKey },
   });
 };
 
-export const clearTelemetryEvents = (adminKey: string, refFilter?: string) => {
-  const query = refFilter ? `?ref=${encodeURIComponent(refFilter)}` : "";
+export const clearTelemetryEvents = (
+  adminKey: string,
+  refFilter?: string,
+  botsOnly?: boolean
+) => {
+  const params = new URLSearchParams();
+  if (botsOnly) params.set("bots", "true");
+  else if (refFilter) params.set("ref", refFilter);
+  const qs = params.toString() ? `?${params.toString()}` : "";
   return apiFetch<{ deleted_events: number; ref_tag: string }>(
-    `/api/ledger/telemetry/${query}`,
+    `/api/ledger/telemetry/${qs}`,
     {
       method: "DELETE",
       headers: { "X-Telemetry-Key": adminKey },

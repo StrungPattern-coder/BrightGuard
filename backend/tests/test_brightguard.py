@@ -220,6 +220,22 @@ def test_api_endpoints_smoke():
     assert sjson["by_ref"][0]["ref_tag"] == "varun"
     assert sjson["events_by_type"][0]["event_name"] == "page_view"
 
+    # Simulated fast virtual-clock bot scanner must be flagged as is_bot=True
+    for _ in range(4):
+        client.post(
+            "/api/ledger/track/",
+            {
+                "ref_tag": "avi",
+                "session_id": "bot-scanner-fast",
+                "event_name": "engaged_heartbeat",
+                "path": "/brief",
+            },
+            format="json",
+        )
+    bot_check = client.get("/api/ledger/telemetry/?key=brightguard-owner&hide_bots=true").json()
+    assert bot_check["bot_events_count"] == 4
+    assert all(e["session_id"] != "bot-scanner-fast" for e in bot_check["recent_events"])
+
     del_resp = client.delete("/api/ledger/telemetry/?ref=varun", HTTP_X_TELEMETRY_KEY="brightguard-owner")
     assert del_resp.status_code == 200
     assert del_resp.json()["deleted_events"] == 1
