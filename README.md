@@ -35,6 +35,7 @@ docker compose up --build
 
 ## Author & License
 - **Author:** Sriram Kommalapudi (Pune Institute of Computer Technology, B.E. Computer Engineering '27)
+- **Portfolio:** https://sriram-kommalapudi-portfolio.vercel.app
 - **GitHub:** https://github.com/StrungPattern-coder
 - **LinkedIn:** https://linkedin.com/in/sriram-kommalapudi
 - **License:** MIT (Copyright © 2026 Sriram Kommalapudi. Independent engineering prototype; not affiliated with Bright Capital Inc.)

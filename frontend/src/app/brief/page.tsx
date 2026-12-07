@@ -274,10 +274,18 @@ export default function BriefPage() {
             </div>
             <div className="flex flex-wrap gap-2.5">
               <a
-                href="https://github.com/StrungPattern-coder/BrightGuard"
+                href="https://sriram-kommalapudi-portfolio.vercel.app"
                 target="_blank"
                 rel="noreferrer"
                 className="rounded-xl bg-[#0e1e14] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#104023]"
+              >
+                Portfolio
+              </a>
+              <a
+                href="https://github.com/StrungPattern-coder/BrightGuard"
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-xl border border-[#e5e7eb] bg-white px-4 py-2.5 text-xs font-semibold text-[#0e1e14] transition hover:bg-[#f4f5f8]"
               >
                 GitHub Repo
               </a>
@@ -304,6 +312,14 @@ export default function BriefPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-5 font-medium text-[#0e1e14]">
+          <a
+            href="https://sriram-kommalapudi-portfolio.vercel.app"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-[#15a450]"
+          >
+            Portfolio
+          </a>
           <a
             href="https://github.com/StrungPattern-coder"
             target="_blank"
